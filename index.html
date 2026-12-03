@@ -3936,10 +3936,10 @@ function rkPlay(c,dst,k,t){
       for(const f of [466,469,463,233]){const o=c.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f*.93,t+dt);o.frequency.exponentialRampToValueAtTime(f,t+dt+.05);const og=c.createGain();og.gain.value=f<300?.5:.33;o.connect(og);og.connect(w);o.start(t+dt);o.stop(t+dt+d+.02)}}}
 }
 
-const RKS=[['mix','🎲','Zufall'],['yeah','💪','Gym-Schrei'],['roar','🦁','Brüller'],['clang','🏋️','Hantel-Krachen'],['crowd','🙌','Jubel'],['horn','📯','Air-Horn'],['classic','🎺','Fanfare'],['off','','Aus']];
-function rankSndKey(){const v=S.rankSnd;return RKS.some(r=>r[0]===v)?v:(S.sfx===false?'off':'mix')}
+const RKS=[['classic','🎺','Fanfare'],['off','','Aus']];
+function rankSndKey(){const v=S.rankSnd;return v==='off'?'off':(v===undefined&&S.sfx===false?'off':'classic')}
 let rkLast='';
-function rankSnd(force){let k=force||rankSndKey();if(k==='off')return;const c=audio();if(!c||!SND)return;if(c.state==='suspended')c.resume().catch(()=>{});const t=c.currentTime+.02;
+function rankSnd(force){let k=force||rankSndKey();if(!RKS.some(r=>r[0]===k))k='classic';if(k==='off')return;const c=audio();if(!c||!SND)return;if(c.state==='suspended')c.resume().catch(()=>{});const t=c.currentTime+.02;
   if(k==='mix'){const ks=['yeah','roar','clang','crowd','horn'].filter(x=>x!==rkLast);k=ks[Math.floor(Math.random()*ks.length)];rkLast=k}
   if(k==='classic'){const d=SND.fx;[72,76,79,84,88].forEach((m,i)=>vBell(d,m,t+i*.12,.08,1.8));for(const m of [60,64,67])vEP(d,m,t,1.4,.05);return}
   try{rkPlay(c,SND.comp,k,t)}catch(e){}}
