@@ -3,7 +3,7 @@
 (function(){
   window.__standalone=true;
   const CFG=window.RR_CONFIG||{};
-  try{const m=/[#?&]crew=([^&#\s]+)/.exec(location.href);if(m)localStorage.setItem('rr-pending-crew',m[1]);else{const pc=localStorage.getItem('rr-pending-crew');if(pc){localStorage.removeItem('rr-pending-crew');if(!location.hash)history.replaceState(null,'',location.pathname+location.search+'#crew='+pc)}}}catch(e){}
+  try{const m=/[#?&]crew=([^&#\s]+)/.exec(location.href);if(m){localStorage.setItem('rr-pending-crew',m[1]);localStorage.setItem('rr-pending-ts',String(Date.now()))}}catch(e){}
   const hasSb=!!(window.supabase&&CFG.url&&CFG.key);
   const sb=hasSb?window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
   let sess=null,resolveReady,skipped=false;const ready=new Promise(r=>resolveReady=r);
@@ -2018,7 +2018,15 @@ const L=id=>lifts().find(x=>x.id===id);
 const APP_URL=window.__standalone?(location.origin+location.pathname.replace(/[^/]*$/,'')):'https://claude.ai/artifact/5xVNXLN4NyaC4aAhnzPaL1';
 const crewLink=c=>APP_URL+'#crew='+encodeURIComponent(c);
 let pendingJoin='';
-try{const m=/[#?&]crew=([^&#\s]+)/.exec(location.href+' '+(document.referrer||''));if(m)pendingJoin=String(decodeURIComponent(m[1])).toLowerCase().replace(/[^a-z0-9äöüß-]/g,'').slice(0,20)}catch(e){}
+/* Einladung lesen: Link (#crew=…) wird gemerkt (7 Tage), bis man beitritt oder ablehnt – übersteht Login, Neuladen und App-Wechsel */
+function readInvite(){try{const m=/[#?&]crew=([^&#\s]+)/.exec(location.href);let raw=m?m[1]:'';
+  if(m){try{localStorage.setItem('rr-pending-crew',raw);localStorage.setItem('rr-pending-ts',String(Date.now()))}catch(e){}try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}}
+  else{try{const ts=Number(localStorage.getItem('rr-pending-ts'))||0;raw=(!ts||Date.now()-ts<7*864e5)?(localStorage.getItem('rr-pending-crew')||''):''}catch(e){}}
+  if(!raw)return '';let c=raw;try{c=decodeURIComponent(raw)}catch(e){}return normCrew(c)}catch(e){return ''}}
+function clearInvite(){try{localStorage.removeItem('rr-pending-crew');localStorage.removeItem('rr-pending-ts')}catch(e){}}
+pendingJoin=readInvite();
+/* Android: Ist die App schon offen, öffnet ein Einladungslink sie nur (ohne Neuladen) – dann hier reagieren */
+window.addEventListener('hashchange',()=>{const c=readInvite();if(!c)return;pendingJoin=c;try{if(!$('#intro').hidden)return}catch(e){}try{setTab('crew')}catch(e){}try{renderBoard()}catch(e){}});
 /* Minimal QR encoder: byte mode, ECC level M, versions 1-20, automatic mask choice. */
 function makeQR(text){
   const ECC=[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26];
@@ -2290,7 +2298,7 @@ function daysTrained(key){const set={};for(const s of S.sets)if(monthKey(s.ts)==
 function payload(){
   const o=overall();
   const tt=titleOf(o,streakInfo());
-  return {nick:S.nick,av:S.avatar,crew:S.crew||'',crews:Array.isArray(S.crews)?S.crews.slice(0,MAXCREWS):[],studio:S.studio||'',title:myTitle(tt),fr:myFrame(),cls:classFor(S.bw).label,kw:o.sum,tier:o.arr.length?o.g:-1,hist:o.hist,cp:crewPtsMap(),rp:Math.round(o.avg),lr:lrMine(o),fo:cleanFo(S.fo),st:streakInfo().weeks,td:o.days,...socialPayload()};
+  return {nick:S.nick,av:S.avatar,crew:S.crew||'',crews:Array.isArray(S.crews)?S.crews.slice(0,MAXCREWS):[],cj:Object.fromEntries((Array.isArray(S.crews)?S.crews:[]).map(c=>[c,Number((S.crewJoin||{})[c])||0])),cl:Object.fromEntries(Object.entries(S.crewLeft&&typeof S.crewLeft==='object'?S.crewLeft:{}).sort((a,b)=>b[1]-a[1]).slice(0,10)),studio:S.studio||'',title:myTitle(tt),fr:myFrame(),cls:classFor(S.bw).label,kw:o.sum,tier:o.arr.length?o.g:-1,hist:o.hist,cp:crewPtsMap(),rp:Math.round(o.avg),lr:lrMine(o),fo:cleanFo(S.fo),st:streakInfo().weeks,td:o.days,...socialPayload()};
 }
 
 
@@ -2360,7 +2368,7 @@ let inStep=0,inAv='legday',inNick='',inBwV='',inLift='bench',inW='',inR='';const
 const IN_LIFTS=['bench','squat','dead','ohp','pullup','pushup'];
 function introInert(on){for(const el of document.body.children){if(el.id==='intro'||el.id==='toast'||el.id==='rrLogin'||el.tagName==='SCRIPT')continue;if(on)el.setAttribute('inert','');else el.removeAttribute('inert')}}
 function introOpen(){inStep=0;inAv=AV_IDS.includes(S.avatar)?S.avatar:'legday';inNick=S.nick||'';inBwV=S.example?'':fmtIn(toU(S.bw),1);$('#intro').hidden=false;introInert(true);document.documentElement.style.overflow='hidden';renderIntro(0);setTimeout(()=>{try{$('#intro').focus({preventScroll:true})}catch(e){}},60)}
-function introClose(){$('#intro').hidden=true;introInert(false);document.documentElement.style.overflow='';try{const w=$('.who');if(w)w.focus({preventScroll:true})}catch(e){}}
+function introClose(){setTimeout(()=>{try{if(pendingJoin&&!(S.crews||[]).includes(pendingJoin)){setTab('crew');renderBoard()}}catch(e){}},350);$('#intro').hidden=true;introInert(false);document.documentElement.style.overflow='';try{const w=$('.who');if(w)w.focus({preventScroll:true})}catch(e){}}
 function introKeep(){const a=$('#inNick'),b=$('#inBw'),c=$('#inW'),d=$('#inR');if(a)inNick=a.value;if(b)inBwV=b.value;if(c)inW=c.value;if(d)inR=d.value}
 function renderIntro(dir){
   const el=$('#intro');if(!el)return;
@@ -2620,6 +2628,14 @@ function cleanDd(o){const r={};if(o&&typeof o==='object'&&!Array.isArray(o))for(
 function ddMine(){const dp=compute(S.sets).dp||{},lim=isoDay(Date.now()-35*day),o={};for(const k in dp)if(k>=lim)o[k]=dp[k];return o}
 function mergeSocial(r){
   if(!r||typeof r!=='object')return false;let ch=false;
+  /* Crews zwischen Geräten abgleichen (beigetreten/verlassen auf einem anderen Handy oder Browser) */
+  try{const rc=Array.isArray(r.crews)?r.crews.map(normCrew).filter(Boolean):[],rj=r.cj&&typeof r.cj==='object'?r.cj:{},rl=r.cl&&typeof r.cl==='object'?r.cl:{};
+    S.crewLeft=S.crewLeft&&typeof S.crewLeft==='object'?S.crewLeft:{};S.crewJoin=S.crewJoin&&typeof S.crewJoin==='object'?S.crewJoin:{};fixCrews();
+    for(const [c0,t] of Object.entries(rl)){const k=normCrew(c0),tt=Number(t)||0;if(k&&tt>(Number(S.crewLeft[k])||0)&&tt<=Date.now()+864e5){S.crewLeft[k]=tt;ch=true}}
+    for(const c of [...S.crews]){const lt=Number(S.crewLeft[c])||0;if(lt&&lt>(Number(S.crewJoin[c])||0)){S.crews=S.crews.filter(x=>x!==c);delete S.crewJoin[c];ch=true}}
+    for(const c of rc){if(S.crews.includes(c))continue;const jt=Number(rj[c])||0;if(!jt||(Number(S.crewLeft[c])||0)>=jt||S.crews.length>=MAXCREWS)continue;S.crews.push(c);S.crewJoin[c]=jt;ch=true}
+    if(ch){if(!S.crews.includes(S.crew))S.crew=S.crews[0]||'';if(pendingJoin&&S.crews.includes(pendingJoin)){pendingJoin='';clearInvite()}}
+  }catch(e){}
   const dx=new Set([...(Array.isArray(S.dx)?S.dx:[]),...(Array.isArray(r.dx)?r.dx.filter(x=>typeof x==='string').slice(-20):[])]);
   if(dx.size!==(S.dx||[]).length){S.dx=[...dx].slice(-20);ch=true}
   const evs=new Map((Array.isArray(S.ev)?S.ev:[]).map(e=>[e.i,e]));for(const e of cleanEv(r.ev))if(!evs.has(e.i)){const o={i:e.i,k:e.k,ts:e.ts};for(const f of ['l','n','kd','ct','v','w','t','m','o'])if(e[f]!==undefined&&e[f]!=='')o[f]=e[f];evs.set(e.i,o);ch=true}
@@ -4352,14 +4368,14 @@ document.addEventListener('click',e=>{
     if(!DB||CAN===false){toast(!DB?'Die Crew ist in dieser Ansicht nicht verfügbar. Öffne die App eingeloggt über den Claude-Link.':'Dir fehlen hier Schreibrechte. Bitte den Besitzer, dich als Mitwirkende freizugeben.');return}
     fixCrews();if(!S.crews.includes(c)&&S.crews.length>=MAXCREWS){toast('Du bist schon in 3 Crews. Verlasse zuerst eine im Crew-Reiter.');return}
     if(S.example){S.sets=[];S.example=false;S.shown=0}
-    joinCrew(c);crewAddOpen=false;cscope='crew';pendingJoin='';save();renderAll();syncCrew();renderSetup();renderBoard();
+    joinCrew(c);crewAddOpen=false;cscope='crew';pendingJoin='';clearInvite();save();renderAll();syncCrew();renderSetup();renderBoard();
     toast('Du bist jetzt in der Crew '+c);
     if(!S.nick)setTimeout(()=>{openSheet();toast('Wähle noch deinen Namen, damit dich die Crew sieht.')},400);
   }
   else if(a==='crewsel'){csOpen=false;fixCrews();if(S.crews.includes(v)){S.crew=v;cscope='crew';inviteTxt='';save();syncCrew();for(const k in STALE)STALE[k]=1;renderBoard()}}
   else if(a==='leaveask'){if(!leaveAsk){leaveAsk=true;renderBoard();setTimeout(()=>{if(leaveAsk){leaveAsk=false;renderBoard()}},4000);return}leaveAsk=false;const lb=document.querySelector('#settingsBox [data-act="leave"]');if(lb)lb.click()}
   else if(a==='crewadd'){crewAddOpen=!crewAddOpen;renderBoard();if(crewAddOpen&&!matchMedia('(pointer:coarse)').matches)setTimeout(()=>{try{$('#joinCode2').focus()}catch(e){}},30)}
-  else if(a==='joinno'){pendingJoin='';renderBoard()}
+  else if(a==='joinno'){pendingJoin='';clearInvite();renderBoard()}
   else if(a==='crewcopy'||a==='crewshare'){
     const link=crewLink(S.crew),txt=window.__standalone?'Komm in meine RepRival-Crew „'+S.crew+'“! Öffne den Link, erstelle ein Konto und tritt mit einem Tipp bei: '+link:'Komm in meine RepRival-Crew „'+S.crew+'“! Öffne die App über den Link und trag im Profil den Crew-Code '+S.crew+' ein: '+link;const txt2=T(txt);
     const copy=()=>{let done=false;const t=setTimeout(()=>{if(!done)fb()},1500);try{navigator.clipboard.writeText(a==='crewcopy'?link:txt2).then(()=>{done=true;clearTimeout(t);toast(a==='crewcopy'?'Link kopiert':'Einladung kopiert')},()=>{done=true;clearTimeout(t);fb()})}catch(err){done=true;clearTimeout(t);fb()}};
@@ -4522,7 +4538,7 @@ document.addEventListener('click',e=>{
     toast(S.example?'Profil gespeichert. Für die Crew zuerst das Profil leeren.':'Profil gespeichert');
   }
   else if(a==='leave'){
-    fixCrews();if(S.crews.length>1){const old=S.crew;S.crews=S.crews.filter(c=>c!==old);if(S.crewJoin)delete S.crewJoin[old];S.crew=S.crews[0];cscope='crew';inviteTxt='';save();syncCrew();for(const k in STALE)STALE[k]=1;renderSetup();renderBoard();toast('Du hast die Crew '+old+' verlassen');return}
+    fixCrews();if(S.crews.length>1){const old=S.crew;S.crews=S.crews.filter(c=>c!==old);if(S.crewJoin)delete S.crewJoin[old];S.crewLeft=S.crewLeft&&typeof S.crewLeft==='object'?S.crewLeft:{};S.crewLeft[old]=Date.now();S.crew=S.crews[0];cscope='crew';inviteTxt='';save();syncCrew();for(const k in STALE)STALE[k]=1;renderSetup();renderBoard();toast('Du hast die Crew '+old+' verlassen');return}
     clearTimeout(wTimer);S.nick='';lastSent='';leaveCrewDoc();save();renderTop();renderSetup();renderBoard();if(tab==='train')renderTrain();else STALE.train=1;if(tab==='home')renderHome();else STALE.home=1;toast('Du hast die Crew verlassen');
   }
 });
