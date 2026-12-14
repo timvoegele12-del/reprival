@@ -1,0 +1,9 @@
+{
+  "appId": "de.reprival.app",
+  "appName": "RepRival",
+  "webDir": "www",
+  "backgroundColor": "#0b0d10",
+  "android": { "backgroundColor": "#0b0d10" },
+  "ios": { "backgroundColor": "#0b0d10", "contentInset": "never" },
+  "server": { "androidScheme": "https" }
+}
