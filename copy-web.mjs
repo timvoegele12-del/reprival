@@ -13,6 +13,6 @@ if(has('icon-1024.png')&&has('icon-foreground.png')&&has('icon-background.png'))
   fs.copyFileSync(path.join(src,'icon-foreground.png'),'assets/icon-foreground.png');
   fs.copyFileSync(path.join(src,'icon-background.png'),'assets/icon-background.png');
   if(has('splash.png')){fs.copyFileSync(path.join(src,'splash.png'),'assets/splash.png');fs.copyFileSync(path.join(src,'splash.png'),'assets/splash-dark.png')}
-  console.log('App-Icon: Bär-Logo (icon-1024/foreground/background)');
+  console.log('App-Icon: eigenes Logo (icon-1024/foreground/background)');
 }else{fs.copyFileSync(path.join(src,'icon-512.png'),'assets/logo.png');console.log('App-Icon: icon-512.png')}
 console.log('Web-Dateien kopiert:',fs.readdirSync(dst).join(', '));
