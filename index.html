@@ -1123,7 +1123,7 @@ html[data-theme="light"] :is(.fx,.swatch,.recap,.prfx){color-scheme:dark;--bg:#0
           </div>
           <div id="plBtnRow" class="plbtnrow" hidden><button class="btn sm ghost" data-act="plates">🏋️ <span>Scheiben &amp; Aufwärmen</span></button></div>
           <div class="est"><div><div class="lbl" id="plbl">Geschätztes Maximum</div><div class="big" id="prev">–</div></div></div>
-          <button class="wwbtn wkh" id="wwBtn" data-act="wwtog" aria-expanded="false"></button>
+          <button class="wwbtn" id="wwBtn" data-act="wwtog" aria-expanded="false"></button>
           <div id="dateRow" class="wkh" style="display:grid;gap:8px" hidden><div class="lbl">Wann?</div><div class="pills" id="dayPills"></div></div>
           <div id="locRow" style="display:grid;gap:8px" hidden><div class="lbl">Wo?</div><div class="pills" id="locPills"></div></div>
           <p class="note locnote" id="locNote" hidden></p>
@@ -3386,7 +3386,7 @@ function renderTodaySets(){const el=$('#todaySets');if(!el)return;const x=L(tl);
     (list.length?list.map((z,i)=>canEdit(z)?`<button class="tsrow" data-act="edit" data-v="${esc(z.id)}" aria-label="Satz ${i+1} bearbeiten"><span class="pli">${i+1}</span><b>${setTxt(x,z)}${isAw(z)?' <span class="awtag" title="Anderes Studio">📍</span>':''}</b><span class="hchev" aria-hidden="true">✎</span></button>`:`<div class="tsrow"><span class="pli">${i+1}</span><b>${setTxt(x,z)}${isAw(z)?' <span class="awtag" title="Anderes Studio">📍</span>':''}</b></div>`).join(''):'<p class="note" style="margin:0">Noch kein Satz heute. Los geht’s!</p>')}
 function wkElapsed(){if(!S.plan||!S.plan.st)return '';const sec=Math.max(0,Math.floor((Date.now()-S.plan.st)/1000));return fmtT(sec)}
 setInterval(()=>{const e=$('#wkTime');if(e&&!document.hidden)e.textContent=wkElapsed()},1000);
-function applyWk(){const v=$('#v-train');if(!v)return;const ap=activePlan();v.classList.toggle('wk',!!ap);v.classList.toggle('plan',!!ap&&ap.id!=='free');v.classList.toggle('pick',wkPick)}
+function applyWk(){const v=$('#v-train');if(!v)return;const ap=activePlan();v.classList.toggle('wk',!!ap);v.classList.toggle('plan',!!ap&&ap.id!=='free');v.classList.toggle('pick',wkPick);try{renderWW()}catch(e){}}
 function endWorkout(){const ap=activePlan();if(!S.plan)return;const st=S.plan.st||Date.now(),k=dayKey(Date.now());
   const n=S.sets.filter(z=>dayKey(z.ts)===k&&z.ts>=st-60000).length,mins=Math.max(1,Math.round((Date.now()-st)/60000));
   S.plan=null;wkPick=false;stopRest();save();renderTrain();toast(n?`Training beendet · ${n} ${n===1?'Satz':'Sätze'} · ${mins} Min.`:'Training beendet')}
@@ -4149,8 +4149,9 @@ function sugOpts(x,top){const w=top.w,r=top.r;
 let wwOpen=false;
 function renderWW(){const b=$('#wwBtn');if(!b)return;const d=['Heute','Gestern','Vorgestern'][dsel]||'Heute',aw=!!S.away,home=S.studio?String(S.studio).slice(0,24):'';
   b.setAttribute('aria-expanded',String(wwOpen));b.classList.toggle('aw',aw);
-  b.innerHTML=`<span class="wwi" aria-hidden="true">📅</span><span>${d}</span><span class="wwsep" aria-hidden="true">·</span><span class="wwi" aria-hidden="true">${aw?'📍':'🏠'}</span>${aw?'<span>Anderes Studio</span>':home?`<span class="notr">${esc(home)}</span>`:'<span>Heimstudio</span>'}<span class="wwch">${wwOpen?'Fertig':'Ändern'}</span>`;
-  $('#dateRow').hidden=!wwOpen;$('#locRow').hidden=!wwOpen}
+  const wk=!!(document.getElementById('v-train')||{classList:{contains:()=>false}}).classList.contains('wk');
+  b.innerHTML=`${wk?'':`<span class="wwi" aria-hidden="true">📅</span><span>${d}</span><span class="wwsep" aria-hidden="true">·</span>`}<span class="wwi" aria-hidden="true">${aw?'📍':'🏠'}</span>${aw?'<span>Anderes Studio</span>':home?`<span class="notr">${esc(home)}</span>`:'<span>Heimstudio</span>'}<span class="wwch">${wwOpen?'Fertig':'Ändern'}</span>`;
+  $('#dateRow').hidden=!wwOpen||wk;$('#locRow').hidden=!wwOpen}
 function renderLoc(){try{renderWW()}catch(e){}const el=$('#locPills'),nt=$('#locNote');if(!el)return;const x=L(tl),aw=!!S.away,home=S.studio?String(S.studio).slice(0,24):'';
   el.innerHTML=`<button class="pill" data-act="loc" data-v="home" aria-pressed="${!aw}">🏠 <span>${home?'':'Heimstudio'}</span>${home?`<span class="notr">${esc(home)}</span>`:''}</button><button class="pill${aw?' awpill':''}" data-act="loc" data-v="away" aria-pressed="${aw}">📍 <span>Anderes Studio</span></button>`;
   if(!nt)return;if(!aw||!x||nx){nt.hidden=true;return}
