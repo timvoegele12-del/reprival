@@ -1,0 +1,63 @@
+name: iPhone-App bauen
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      KEY: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: App-Ordner vorbereiten
+        run: |
+          mkdir -p app
+          mv package.json capacitor.config.json copy-web.mjs ios-setup.mjs app/
+      - name: iPhone-Projekt anlegen
+        working-directory: app
+        run: |
+          xcodebuild -version
+          npm install
+          node copy-web.mjs
+          npx cap add ios
+          npx @capacitor/assets generate --ios --iconBackgroundColor '#0b0d10' --iconBackgroundColorDark '#0b0d10' --splashBackgroundColor '#0b0d10' --splashBackgroundColorDark '#0b0d10'
+          npx cap sync ios
+          node ios-setup.mjs ${{ github.run_number }}
+          plutil -lint ios/App/App/Info.plist ios/App/App/PrivacyInfo.xcprivacy ios/App/App.xcodeproj/project.pbxproj
+      - name: App bauen
+        working-directory: app/ios/App
+        run: |
+          xcodebuild archive -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/RepRival.xcarchive" CODE_SIGNING_ALLOWED=NO
+      - name: An TestFlight schicken
+        run: |
+          if [ -z "$TEAM" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ] || [ -z "$KEY" ]; then
+            echo "::notice::Der Bau hat geklappt. Für TestFlight fehlen noch die Apple-Schlüssel unter Settings, Secrets and variables, Actions."
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>signingStyle</key><string>automatic</string>
+          <key>teamID</key><string>$TEAM</string>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/RepRival.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      - name: Schlüssel löschen
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"
