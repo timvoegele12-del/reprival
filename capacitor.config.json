@@ -1,6 +1,6 @@
 {
-  "appId": "de.reprival.app",
-  "appName": "RepRival",
+  "appId": "de.repkrone.app",
+  "appName": "Repkrone",
   "webDir": "www",
   "backgroundColor": "#0b0d10",
   "android": {

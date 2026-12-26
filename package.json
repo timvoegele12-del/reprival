@@ -1,8 +1,8 @@
 {
-  "name": "reprival-app",
+  "name": "repkrone-app",
   "version": "1.0.0",
   "private": true,
-  "description": "RepRival als echte App (Android/iOS) – verpackt die Website mit Capacitor",
+  "description": "Repkrone als echte App (Android/iOS) – verpackt die Website mit Capacitor",
   "scripts": {
     "www": "node copy-web.mjs",
     "sync": "npm run www && npx cap sync"
