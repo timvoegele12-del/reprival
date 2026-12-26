@@ -1,0 +1,32 @@
+-- RepRival: Meldungen speichern und Nutzer sperren (einmal ausführen)
+create table if not exists public.reports (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  reporter uuid references auth.users(id) on delete set null,
+  target text not null,
+  reason text not null,
+  name text,
+  info text,
+  erledigt boolean not null default false
+);
+alter table public.reports enable row level security;
+revoke all on public.reports from anon, authenticated;
+grant insert (reporter, target, reason, name, info) on public.reports to authenticated;
+drop policy if exists "melden" on public.reports;
+create policy "melden" on public.reports for insert to authenticated
+  with check (reporter = auth.uid() and length(target) <= 64
+    and reason in ('name','mob','cheat','etc')
+    and length(coalesce(name,'')) <= 60 and length(coalesce(info,'')) <= 2000);
+
+-- Sperren, nur hier im SQL Editor:  select nutzer_sperren('KENNUNG AUS DER SPALTE target');
+create or replace function public.nutzer_sperren(kennung text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  update auth.users set banned_until = '2100-01-01' where id::text = kennung;
+  if not found then return 'Kein Nutzer mit dieser Kennung gefunden.'; end if;
+  delete from auth.sessions where user_id::text = kennung;
+  delete from public.docs where owner::text = kennung and coll = 'members';
+  update public.reports set erledigt = true where target = kennung;
+  return 'Gesperrt.';
+end $$;
+revoke all on function public.nutzer_sperren(text) from public, anon, authenticated;
