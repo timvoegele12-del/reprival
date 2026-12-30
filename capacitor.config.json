@@ -15,10 +15,15 @@
   },
   "plugins": {
     "LocalNotifications": {
-      "presentationOptions": []
+      "presentationOptions": [],
+      "smallIcon": "ic_stat_repkrone",
+      "iconColor": "#7AE7FF"
     },
     "SystemBars": {
       "style": "DARK"
+    },
+    "PushNotifications": {
+      "presentationOptions": []
     }
   }
 }
